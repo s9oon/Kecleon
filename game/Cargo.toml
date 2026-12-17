@@ -4,4 +4,13 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-bevy = "0.20.1"
+bevy = { version = "0.20.1", default-features = false }
+lightyear = { version = "0.31.0", default-features = false, features = [
+    "std",
+    "udp",
+    "netcode",
+] }
+
+[features]
+client = ["lightyear/client"]
+server = ["lightyear/server"]
