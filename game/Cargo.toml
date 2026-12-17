@@ -14,3 +14,13 @@ lightyear = { version = "0.31.0", default-features = false, features = [
 [features]
 client = ["lightyear/client"]
 server = ["lightyear/server"]
+
+[[bin]]
+name = "server"
+path = "src/bin/server/main.rs"
+required-features = ["server"]
+
+[[bin]]
+name = "client"
+path = "src/bin/client/main.rs"
+required-features = ["client"]
