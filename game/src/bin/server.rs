@@ -1,0 +1,58 @@
+use core::net::{Ipv4Addr, SocketAddr};
+use core::time::Duration;
+
+use bevy::log::LogPlugin;
+use bevy::prelude::*;
+use lightyear::netcode::server_plugin::{NetcodeConfig, NetcodeServer};
+use lightyear::prelude::server::*;
+use lightyear::prelude::*;
+
+const TICK_HZ: f64 = 60.0;
+const PORT: u16 = 5000;
+
+fn main() {
+    App::new()
+        .add_plugins(MinimalPlugins)
+        .add_plugins(LogPlugin::default())
+        .add_plugins(ServerPlugins {
+            tick_duration: Duration::from_secs_f64(1.0 / TICK_HZ),
+        })
+        .add_systems(Startup, start_server)
+        .run();
+}
+
+fn start_server(mut commands: Commands) {
+    let protocol_id: u64 = std::env::var("KECLEON_PROTOCOL_ID")
+        .expect("KECLEON_PROTOCOL_ID must be set")
+        .parse()
+        .expect("KECLEON_PROTOCOL_ID must be a u64");
+
+    let private_key = read_private_key();
+
+    let entity = commands
+        .spawn((
+            Name::from("Server"),
+            NetcodeServer::new(NetcodeConfig {
+                protocol_id,
+                private_key,
+                ..Default::default()
+            }),
+            LocalAddr(SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), PORT)),
+            ServerUdpIo,
+        ))
+        .id();
+
+    commands.trigger(Start { entity });
+}
+
+/// `KECLEON_PRIVATE_KEY` is 32 comma-separated bytes, e.g. `1,2,3,...`.
+fn read_private_key() -> [u8; 32] {
+    let raw = std::env::var("KECLEON_PRIVATE_KEY").expect("KECLEON_PRIVATE_KEY must be set");
+    let bytes: Vec<u8> = raw
+        .split(',')
+        .map(|n| n.trim().parse::<u8>().expect("key bytes must be 0..=255"))
+        .collect();
+    bytes
+        .try_into()
+        .expect("KECLEON_PRIVATE_KEY must contain exactly 32 bytes")
+}
