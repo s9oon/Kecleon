@@ -1,1 +1,62 @@
-#TODO
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: registry/kecleon-backend:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: AGONES_ALLOCATOR_ADDR
+              value: agones-allocator.agones-system.svc.cluster.local:443
+            - name: CERT_FILE
+              value: /certs/client/client.crt
+            - name: KEY_FILE
+              value: /certs/client/client.key
+            - name: TLS_CA_FILE
+              value: /certs/ca/ca.crt
+          volumeMounts:
+            - name: allocator-client
+              mountPath: /certs/client
+              readOnly: true
+            - name: allocator-ca
+              mountPath: /certs/ca
+              readOnly: true
+      volumes:
+        - name: allocator-client
+          secret:
+            secretName: allocator-client.default
+            items:
+              - { key: tls.crt, path: client.crt }
+              - { key: tls.key, path: client.key }
+        - name: allocator-ca
+          secret:
+            secretName: kecleon-allocator-ca
+            items:
+              - { key: tls-ca.crt, path: ca.crt }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: default
+spec:
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
