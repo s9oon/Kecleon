@@ -11,7 +11,7 @@ cover, so we replace it with cert-manager:
 The backend needs that new CA to verify the allocator's certificate. The old default
 CA still sits in allocator-tls-ca; the docs' jq step copies the new ca.crt there for
 clients that read that secret. Our backend reads ca.crt directly from allocator-tls,
-so we skip that copy.
+so we skip that copy. <--- This skipping step is dependent on where backend is deployed in the cluster
 
 Separately, the backend presents its own client certificate for mTLS:
 allocator-client.default (tls.crt/tls.key), allowlisted in allocator-client-ca by the
