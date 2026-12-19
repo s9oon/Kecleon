@@ -5,6 +5,8 @@ metadata:
   namespace: agones-system
 spec:
   commonName: ${EXTERNAL_IP}
+  dnsNames:
+    - agones-allocator.agones-system.svc.cluster.local
   ipAddresses:
     - ${EXTERNAL_IP}
   secretName: allocator-tls
