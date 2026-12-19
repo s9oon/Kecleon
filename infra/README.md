@@ -17,4 +17,4 @@ Separately, the backend presents its own client certificate for mTLS:
 allocator-client.default (tls.crt/tls.key), allowlisted in allocator-client-ca by the
 Agones chart.
 
-^ Hopefully this makes sense, because it barely does for me JFL
+^ Hopefully this makes sense, because it barely does for me, JFL
