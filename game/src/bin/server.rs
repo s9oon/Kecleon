@@ -10,7 +10,31 @@ use lightyear::prelude::*;
 const TICK_HZ: f64 = 60.0;
 const PORT: u16 = 5000;
 
-fn main() {
+#[tokio::main(flavor = "multi_thread", worker_threads = 4)]
+async fn main() {
+    ::std::process::exit(match run().await {
+        Ok(_) => {
+            println!("Rust Game Server finished.");
+            0
+        }
+        Err(msg) => {
+            println!("{}", msg);
+            1
+        }
+    });
+}
+
+async fn run() -> Result<(), String> {
+    let mut sdk = agones::Sdk::new(None, None)
+        .await
+        .map_err(|e| format!("unable to create sdk client: {e}"))?;
+
+    println!("Marking server as ready...");
+    sdk.ready()
+        .await
+        .map_err(|e| format!("Could not run Ready(): {e}"))?;
+    println!("...marked Ready");
+
     App::new()
         .add_plugins(MinimalPlugins)
         .add_plugins(LogPlugin::default())
@@ -19,6 +43,8 @@ fn main() {
         })
         .add_systems(Startup, start_server)
         .run();
+
+    Ok(())
 }
 
 fn start_server(mut commands: Commands) {
