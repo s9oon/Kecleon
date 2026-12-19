@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=none
 apiVersion: agones.dev/v1
 kind: Fleet
 metadata:
