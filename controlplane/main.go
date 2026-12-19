@@ -2,7 +2,11 @@ package main
 
 import (
 	"log"
-	"net/http"
+	"os"
+
+	pb "agones.dev/agones/pkg/allocation/go"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 )
 
 func main() {
