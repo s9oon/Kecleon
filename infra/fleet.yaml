@@ -1,0 +1,29 @@
+apiVersion: agones.dev/v1
+kind: Fleet
+metadata:
+  name: kecleon
+  namespace: default
+spec:
+  replicas: 1
+  template:
+    spec:
+      ports:
+        - name: game
+          portPolicy: Dynamic
+          containerPort: 5000
+          protocol: UDP
+      health:
+        disabled: true
+      template:
+        spec:
+          containers:
+            - name: server
+              image: registry/kecleon-gameserver:latest
+              env:
+                - name: KECLEON_PROTOCOL_ID
+                  value: "1"
+                - name: KECLEON_PRIVATE_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: kecleon-netcode
+                      key: private-key
