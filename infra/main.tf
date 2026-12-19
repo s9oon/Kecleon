@@ -18,3 +18,20 @@ resource "helm_release" "agones" {
   wait             = true
   timeout          = 600
 }
+
+resource "helm_release" "cert_manager" {
+  name       = "cert-manager"
+  repository = "oci://quay.io/jetstack/charts"
+  chart      = "cert-manager"
+  version    = "v1.22.0"
+
+  namespace        = "cert-manager"
+  create_namespace = true
+
+  set = [
+    {
+      name  = "crds.enabled"
+      value = "true"
+    }
+  ]
+}
