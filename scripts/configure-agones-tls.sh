@@ -21,7 +21,7 @@ until CA=$(kubectl get secret allocator-tls -n agones-system -o jsonpath='{.data
   sleep 1
 done
 
-#The performs the CA secret swap
+# Update the allocator CA Secret with the newly issued CA.
 kubectl get secret allocator-tls-ca -n agones-system -o json | jq --arg ca "$CA" '.data["tls-ca.crt"]=$ca' | kubectl apply -f -
 
 # Decode the CA to a file for the local allocation test (curl --cacert ca.crt).
