@@ -21,8 +21,7 @@ until CA=$(kubectl get secret allocator-tls -n agones-system -o jsonpath='{.data
   sleep 1
 done
 
-# Clients read the trusted CA from allocator-tls-ca, which still holds the old
-# default CA. Copy the new CA into it (both values are base64 inside a Secret).
+#The performs the CA secret swap
 kubectl get secret allocator-tls-ca -n agones-system -o json | jq --arg ca "$CA" '.data["tls-ca.crt"]=$ca' | kubectl apply -f -
 
 # Decode the CA to a file for the local allocation test (curl --cacert ca.crt).
