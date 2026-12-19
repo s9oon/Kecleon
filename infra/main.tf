@@ -35,3 +35,20 @@ resource "helm_release" "cert_manager" {
     }
   ]
 }
+
+# This executes the script that updated the CA and shit
+resource "null_resource" "configure_agones_tls" {
+  triggers = {
+    always_run = timestamp()
+  }
+
+  provisioner "local-exec" {
+    interpreter = ["bash", "-c"]
+    command     = "\"${path.module}/../scripts/configure-agones-tls.sh\""
+  }
+
+  depends_on = [
+    helm_release.agones,
+    helm_release.cert_manager,
+  ]
+}
