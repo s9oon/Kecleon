@@ -15,12 +15,12 @@ import (
 )
 
 func main() {
-	if err := allocate(); err != nil {
+	if err := run(); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func allocate() error {
+func run() error {
 	addr := os.Getenv("AGONES_ALLOCATOR_ADDR")
 	certFile := os.Getenv("CERT_FILE")
 	keyFile := os.Getenv("KEY_FILE")
@@ -30,15 +30,15 @@ func allocate() error {
 		namespace = "default"
 	}
 
-	cert, err := os.ReadFile(certFile)
+	cert, err := os.ReadFile(os.Getenv("CERT_FILE"))
 	if err != nil {
 		return fmt.Errorf("read CERT_FILE: %w", err)
 	}
-	key, err := os.ReadFile(keyFile)
+	key, err := os.ReadFile(os.Getenv("KEY_FILE"))
 	if err != nil {
 		return fmt.Errorf("read KEY_FILE: %w", err)
 	}
-	ca, err := os.ReadFile(caFile)
+	ca, err := os.ReadFile(os.Getenv("TLS_CA_FILE"))
 	if err != nil {
 		return fmt.Errorf("read TLS_CA_FILE: %w", err)
 	}
@@ -54,18 +54,61 @@ func allocate() error {
 	}
 	defer conn.Close()
 
-	resp, err := pb.NewAllocationServiceClient(conn).Allocate(context.Background(), &pb.AllocationRequest{
+	client := pb.NewAllocationServiceClient(conn)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	mux.HandleFunc("POST /join", func(w http.ResponseWriter, r *http.Request) {
+		join(w, r, client, namespace)
+	})
+
+	log.Println("backend listening on :8080")
+	return http.ListenAndServe(":8080", mux)
+}
+
+type joinResponse struct {
+	Address        string `json:"address"`
+	Port           int32  `json:"port"`
+	GameServerName string `json:"gameServerName"`
+}
+
+func join(w http.ResponseWriter, r *http.Request, client pb.AllocationServiceClient, namespace string) {
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	resp, err := client.Allocate(ctx, &pb.AllocationRequest{
 		Namespace: namespace,
 		MultiClusterSetting: &pb.MultiClusterSetting{
 			Enabled: false,
 		},
 	})
 	if err != nil {
-		return fmt.Errorf("allocate: %w", err)
+		http.Error(w, err.Error(), http.StatusServiceUnavailable)
+		return
 	}
 
-	log.Printf("response: %s", resp.String())
-	return nil
+	// Prefer the "game" port; otherwise use the first one.
+	port := int32(0)
+	for _, p := range resp.GetPorts() {
+		if p.GetName() == "game" {
+			port = p.GetPort()
+			break
+		}
+		if port == 0 {
+			port = p.GetPort()
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(joinResponse{
+		Address:        resp.GetAddress(),
+		Port:           port,
+		GameServerName: resp.GetGameServerName(),
+	}); err != nil {
+		log.Printf("write /join response: %v", err)
+	}
 }
 
 func allocatorCredentials(certPEM, keyPEM, caPEM []byte) (credentials.TransportCredentials, error) {
