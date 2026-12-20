@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: token-mint
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: token-mint
+  template:
+    metadata:
+      labels:
+        app: token-mint
+    spec:
+      containers:
+        - name: token-mint
+          image: registry/kecleon-token-mint:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: KECLEON_PROTOCOL_ID
+              value: "1"
+            - name: KECLEON_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: kecleon-netcode
+                  key: private-key
+            - name: KECLEON_MINT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: kecleon-mint
+                  key: secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: token-mint
+  namespace: default
+spec:
+  type: ClusterIP
+  selector:
+    app: token-mint
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
