@@ -1,15 +1,19 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 
 	pb "agones.dev/agones/pkg/allocation/go"
@@ -59,13 +63,14 @@ func run() error {
 	defer conn.Close()
 
 	client := pb.NewAllocationServiceClient(conn)
+	minter := newMinter()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.HandleFunc("POST /join", func(w http.ResponseWriter, r *http.Request) {
-		join(w, r, client, namespace)
+		join(w, r, client, namespace, minter)
 	})
 
 	log.Println("backend listening on :8080")
@@ -76,9 +81,10 @@ type joinResponse struct {
 	Address        string `json:"address"`
 	Port           int32  `json:"port"`
 	GameServerName string `json:"gameServerName"`
+	Token          string `json:"token"`
 }
 
-func join(w http.ResponseWriter, r *http.Request, client pb.AllocationServiceClient, namespace string) {
+func join(w http.ResponseWriter, r *http.Request, client pb.AllocationServiceClient, namespace string, m *minter) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -105,14 +111,81 @@ func join(w http.ResponseWriter, r *http.Request, client pb.AllocationServiceCli
 		}
 	}
 
+	serverAddr := net.JoinHostPort(resp.GetAddress(), strconv.Itoa(int(port)))
+	token, err := m.mint(ctx, serverAddr)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(joinResponse{
 		Address:        resp.GetAddress(),
 		Port:           port,
 		GameServerName: resp.GetGameServerName(),
+		Token:          token,
 	}); err != nil {
 		log.Printf("write /join response: %v", err)
 	}
+}
+
+type mintRequest struct {
+	ServerAddr string `json:"server_addr"`
+	ClientID   uint64 `json:"client_id,omitempty"`
+}
+
+type mintResponse struct {
+	Token string `json:"token"`
+}
+
+// minter calls the Rust token-mint service over the cluster network.
+type minter struct {
+	url    string
+	secret string
+	client *http.Client
+}
+
+func newMinter() *minter {
+	return &minter{
+		url:    os.Getenv("KECLEON_MINT_URL"),
+		secret: os.Getenv("KECLEON_MINT_SECRET"),
+		client: &http.Client{Timeout: 5 * time.Second},
+	}
+}
+
+func (m *minter) mint(ctx context.Context, serverAddr string) (string, error) {
+	if m.url == "" {
+		return "", errors.New("KECLEON_MINT_URL is not set")
+	}
+
+	body, err := json.Marshal(mintRequest{ServerAddr: serverAddr})
+	if err != nil {
+		return "", err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, m.url, bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+m.secret)
+
+	resp, err := m.client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return "", fmt.Errorf("mint %s: %s", resp.Status, bytes.TrimSpace(msg))
+	}
+
+	var out mintResponse
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return "", err
+	}
+	return out.Token, nil
 }
 
 func allocatorCredentials(certPEM, keyPEM, caPEM []byte) (credentials.TransportCredentials, error) {
