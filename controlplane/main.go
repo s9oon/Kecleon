@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -153,12 +155,29 @@ func newMinter() *minter {
 	}
 }
 
+func newClientID() (uint64, error) {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return 0, fmt.Errorf("generate client id: %w", err)
+	}
+	id := binary.LittleEndian.Uint64(b[:])
+	if id == 0 {
+		id = 1
+	}
+	return id, nil
+}
+
 func (m *minter) mint(ctx context.Context, serverAddr string) (string, error) {
 	if m.url == "" {
 		return "", errors.New("KECLEON_MINT_URL is not set")
 	}
 
-	body, err := json.Marshal(mintRequest{ServerAddr: serverAddr})
+	clientID, err := newClientID()
+	if err != nil {
+		return "", err
+	}
+
+	body, err := json.Marshal(mintRequest{ServerAddr: serverAddr, ClientID: clientID})
 	if err != nil {
 		return "", err
 	}
