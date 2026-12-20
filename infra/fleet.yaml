@@ -20,6 +20,7 @@ spec:
           containers:
             - name: server
               image: registry/kecleon-gameserver:latest
+              imagePullPolicy: IfNotPresent
               env:
                 - name: KECLEON_PROTOCOL_ID
                   value: "1"
