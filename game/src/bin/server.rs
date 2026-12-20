@@ -65,6 +65,10 @@ fn start_server(mut commands: Commands) {
             NetcodeServer::new(NetcodeConfig {
                 protocol_id,
                 private_key,
+                // Agones gives the pod a dynamic host port, so the token's
+                // server address (node:hostPort) differs from LocalAddr
+                // (0.0.0.0:5000). Skip the whitelist check for now.
+                server_addr_check: false,
                 ..Default::default()
             }),
             LocalAddr(SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), PORT)),
