@@ -82,3 +82,21 @@ fn read_private_key() -> [u8; 32] {
         .try_into()
         .expect("KECLEON_PRIVATE_KEY must contain exactly 32 bytes")
 }
+
+#[derive(Resource, Default)]
+struct ClientIds(Arc<RwLock<HashSet<u64>>>);
+
+/// Update the list of connected client ids when a client connects
+fn handle_connect_event(
+    trigger: On<Add<Connected>>,
+    query: Query<&RemoteId, With<ClientOf>>,
+    client_ids: Res<ClientIds>,
+) {
+    let Ok(remote_id) = query.get(trigger.entity) else {
+        return;
+    };
+    if let PeerId::Netcode(client_id) = remote_id.0 {
+        info!("Client connected: {}. Adding to ClientIds.", client_id);
+        client_ids.0.write().unwrap().insert(client_id);
+    }
+}
