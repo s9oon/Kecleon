@@ -8,6 +8,10 @@
 
 # Pull official rust image for debian
 FROM rust:1-trixie AS chef
+# protoc is needed by the agones crate's build.rs (prost-build)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends protobuf-compiler \
+    && rm -rf /var/lib/apt/lists/*
 # Install cargo-chef for faster build time
 RUN cargo install cargo-chef --locked
 WORKDIR /app
