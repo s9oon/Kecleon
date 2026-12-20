@@ -1,5 +1,7 @@
 use core::net::{Ipv4Addr, SocketAddr};
 use core::time::Duration;
+use std::collections::HashSet;
+use std::sync::{Arc, RwLock};
 
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
@@ -41,7 +43,9 @@ async fn run() -> Result<(), String> {
         .add_plugins(ServerPlugins {
             tick_duration: Duration::from_secs_f64(1.0 / TICK_HZ),
         })
+        .init_resource::<ClientIds>()
         .add_systems(Startup, start_server)
+        .add_observer(handle_connect_event)
         .run();
 
     Ok(())
