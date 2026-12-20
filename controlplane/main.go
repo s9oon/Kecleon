@@ -22,23 +22,24 @@ func main() {
 
 func run() error {
 	addr := os.Getenv("AGONES_ALLOCATOR_ADDR")
-	certFile := os.Getenv("CERT_FILE")
-	keyFile := os.Getenv("KEY_FILE")
-	caFile := os.Getenv("TLS_CA_FILE")
 	namespace := os.Getenv("NAMESPACE")
 	if namespace == "" {
 		namespace = "default"
 	}
 
-	cert, err := os.ReadFile(os.Getenv("CERT_FILE"))
+	certFile := os.Getenv("CERT_FILE")
+	keyFile := os.Getenv("KEY_FILE")
+	caFile := os.Getenv("TLS_CA_FILE")
+
+	cert, err := os.ReadFile(certFile)
 	if err != nil {
 		return fmt.Errorf("read CERT_FILE: %w", err)
 	}
-	key, err := os.ReadFile(os.Getenv("KEY_FILE"))
+	key, err := os.ReadFile(keyFile)
 	if err != nil {
 		return fmt.Errorf("read KEY_FILE: %w", err)
 	}
-	ca, err := os.ReadFile(os.Getenv("TLS_CA_FILE"))
+	ca, err := os.ReadFile(caFile)
 	if err != nil {
 		return fmt.Errorf("read TLS_CA_FILE: %w", err)
 	}
