@@ -4,10 +4,13 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
+	"time"
 
 	pb "agones.dev/agones/pkg/allocation/go"
 	"google.golang.org/grpc"
