@@ -16,6 +16,7 @@ spec:
       containers:
         - name: backend
           image: registry/kecleon-backend:latest
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 8080
@@ -28,6 +29,13 @@ spec:
               value: /certs/client/client.key
             - name: TLS_CA_FILE
               value: /certs/ca/ca.crt
+            - name: KECLEON_MINT_URL
+              value: http://token-mint:8080/internal/mint
+            - name: KECLEON_MINT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: kecleon-mint
+                  key: secret
           volumeMounts:
             - name: allocator-client
               mountPath: /certs/client
