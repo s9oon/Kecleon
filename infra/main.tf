@@ -27,6 +27,7 @@ resource "helm_release" "cert_manager" {
 
   namespace        = "cert-manager"
   create_namespace = true
+  timeout          = 600
 
   set = [
     {
@@ -43,8 +44,8 @@ resource "null_resource" "configure_agones_tls" {
   }
 
   provisioner "local-exec" {
-    interpreter = ["bash", "-c"]
-    command     = "\"${path.module}/../scripts/configure-agones-tls.sh\""
+    interpreter = ["bash"]
+    command     = "${path.module}/../scripts/configure-agones-tls.sh"
   }
 
   depends_on = [
