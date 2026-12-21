@@ -1,8 +1,0 @@
-[package]
-name = "lightyear_auth"
-version = "0.1.0"
-edition = "2024"
-
-[dependencies]
-lightyear_netcode = { version = "0.31.0", default-features = false, features = ["std"] }
-thiserror = "2"
