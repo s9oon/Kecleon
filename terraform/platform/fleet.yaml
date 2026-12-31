@@ -34,8 +34,7 @@ spec:
         spec:
           containers:
             - name: server
-              # The backend image you'll be hosting (your game server).
-              image: ""
+              image: "" # The backend image you'll be hosting (your game server).
               imagePullPolicy: IfNotPresent
               env:
                 - name: KECLEON_PROTOCOL_ID
