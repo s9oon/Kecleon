@@ -1,0 +1,29 @@
+# Certificate for the Agones allocator. This replaces the allocator-tls Secret
+# that Agones creates by default.
+#
+# EKS LoadBalancer Services get a hostname, not an IP. After Agones is installed,
+# set ALLOCATOR_HOSTNAME to the hostname from:
+#
+#   kubectl get svc agones-allocator -n agones-system \
+#     -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+#
+# Then apply this Certificate with:
+#
+#   envsubst '${ALLOCATOR_HOSTNAME}' < allocator-tls.yaml | kubectl apply -f -
+#
+# The in-cluster name is included so the backend can also call the allocator
+# through its Service DNS name.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: allocator-tls
+  namespace: agones-system
+spec:
+  commonName: ${ALLOCATOR_HOSTNAME}
+  dnsNames:
+    - ${ALLOCATOR_HOSTNAME}
+    - agones-allocator.agones-system.svc.cluster.local
+  secretName: allocator-tls
+  issuerRef:
+    name: selfsigned
+    kind: ClusterIssuer

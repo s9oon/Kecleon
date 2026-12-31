@@ -25,7 +25,7 @@ data "terraform_remote_state" "cluster" {
 }
 
 locals {
-  # Grabs the output from cluster/ and stores then as local vars
+  # Grabs the output from cluster/ and stores them as local vars
   cluster_name     = data.terraform_remote_state.cluster.outputs.cluster_name
   cluster_endpoint = data.terraform_remote_state.cluster.outputs.cluster_endpoint
   cluster_ca_data  = data.terraform_remote_state.cluster.outputs.cluster_certificate_authority_data
@@ -37,7 +37,7 @@ locals {
   ]
 }
 
-# Providers are like the shit you adding to terraform itself
+# Providers are like the shit your adding to terraform itself
 # Remember terraform can't just comminucate to all these services, you use providers to actually communicate to AWS and other API's
 provider "kubernetes" {
   host                   = local.cluster_endpoint
@@ -62,4 +62,25 @@ provider "helm" {
       args        = local.eks_token_args
     }
   }
+}
+
+# cert-manager issues the allocator's TLS certificate. It is installed once per
+# cluster. The allocator Certificate itself is added after Agones gives its
+# LoadBalancer a hostname.
+resource "helm_release" "cert_manager" {
+  name             = "cert-manager"
+  repository       = "oci://quay.io/jetstack/charts"
+  chart            = "cert-manager"
+  version          = "v1.22.0"
+  namespace        = "cert-manager"
+  create_namespace = true
+  wait             = true
+  timeout          = 600
+
+  set = [
+    {
+      name  = "crds.enabled"
+      value = "true"
+    }
+  ]
 }

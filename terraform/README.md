@@ -24,6 +24,27 @@ terraform init
 terraform apply
 ```
 
+## Allocator TLS
+
+Install cert-manager and Agones first. From the repo root, once the allocator
+Service has its LoadBalancer hostname:
+
+```sh
+export ALLOCATOR_HOSTNAME=$(kubectl get svc agones-allocator -n agones-system \
+  -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+
+kubectl apply -f terraform/platform/cluster-issuer.yaml
+envsubst '${ALLOCATOR_HOSTNAME}' < terraform/platform/allocator-tls.yaml | kubectl apply -f -
+
+kubectl wait certificate/allocator-tls -n agones-system \
+  --for=condition=Ready --timeout=300s
+
+bash scripts/configure-agones-tls.sh
+```
+
+The script copies the issued CA from `allocator-tls` into `allocator-tls-ca`.
+It does not distribute the CA or client certificate to the backend.
+
 ## State
 
 Both roots currently use local state. Before this manages a real cluster, move
