@@ -24,6 +24,19 @@ terraform init
 terraform apply
 ```
 
+## Allocator TLS
+
+Once Agones and cert-manager are installed, run this from the repo root:
+
+```sh
+bash scripts/configure-agones-tls.sh
+```
+
+That waits for the cert-manager webhook and the allocator LoadBalancer
+hostname, applies the `ClusterIssuer` and allocator `Certificate`, then copies
+the issued CA into the `allocator-tls-ca` Secret. It does not distribute the
+CA or client certificate to the backend.
+
 ## State
 
 Both roots currently use local state. Before this manages a real cluster, move
