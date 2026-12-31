@@ -1,0 +1,10 @@
+# Terraform
+**/.terraform/**
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
+# Local configuration / secrets
+*.tfvars
+*.tfvars.json
