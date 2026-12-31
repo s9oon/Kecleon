@@ -1,0 +1,47 @@
+# Bare-minimum Agones Fleet for Kecleon.
+#
+# Apply this only after the Agones Helm release is installed, because Fleet is
+# an Agones CRD.
+#
+# Set the container image below to the game server you'll be hosting before
+# applying this fleet.
+# The referenced Secret must exist in the same namespace before the pod can
+# start:
+#   kubectl create secret generic kecleon-netcode \
+#     --from-literal=private-key='...'
+apiVersion: agones.dev/v1
+
+# When you normally deploy your app you use a pod yk?
+# Since this is agones it has its own custom netes resource called "Fleet"
+# A fleet runs multiple docker images called gameservers basically
+kind: Fleet
+metadata:
+  name: kecleon
+  namespace: default
+spec:
+  replicas: 1
+  template:
+    spec:
+      ports:
+        - name: game
+          portPolicy: Dynamic
+          containerPort: 5000
+          protocol: UDP
+      health:
+        # The game server calls sdk.ready(), but does not report periodic health yet.
+        disabled: true
+      template:
+        spec:
+          containers:
+            - name: server
+              # The backend image you'll be hosting (your game server).
+              image: ""
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: KECLEON_PROTOCOL_ID
+                  value: "1"
+                - name: KECLEON_PRIVATE_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: kecleon-netcode
+                      key: private-key
