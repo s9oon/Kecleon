@@ -63,3 +63,24 @@ provider "helm" {
     }
   }
 }
+
+# cert-manager issues the allocator's TLS certificate. It is installed once per
+# cluster. The allocator Certificate itself is added after Agones gives its
+# LoadBalancer a hostname.
+resource "helm_release" "cert_manager" {
+  name             = "cert-manager"
+  repository       = "oci://quay.io/jetstack/charts"
+  chart            = "cert-manager"
+  version          = "v1.22.0"
+  namespace        = "cert-manager"
+  create_namespace = true
+  wait             = true
+  timeout          = 600
+
+  set = [
+    {
+      name  = "crds.enabled"
+      value = "true"
+    }
+  ]
+}
