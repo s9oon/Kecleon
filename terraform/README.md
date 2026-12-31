@@ -42,10 +42,8 @@ kubectl wait certificate/allocator-tls -n agones-system \
 bash scripts/configure-agones-tls.sh
 ```
 
-That waits for the cert-manager webhook and the allocator LoadBalancer
-hostname, applies the `ClusterIssuer` and allocator `Certificate`, then copies
-the issued CA into the `allocator-tls-ca` Secret. It does not distribute the
-CA or client certificate to the backend.
+The script copies the issued CA from `allocator-tls` into `allocator-tls-ca`.
+It does not distribute the CA or client certificate to the backend.
 
 ## State
 
