@@ -41,6 +41,29 @@ certificate to the backend.
 This is the script to call later if you want Terraform to run it automatically
 with a `local-exec` provisioner.
 
+## Global Accelerator
+
+The game-server Global Accelerator custom-routing resources live in
+`cluster/global_accelerator.tf`. After applying `cluster/`, allow traffic to the
+game-server subnets and publish the port mapping:
+
+```sh
+bash scripts/allow-global-accelerator-traffic.sh
+bash scripts/sync-global-accelerator-mapping.sh
+```
+
+The mapping script creates the `kecleon-global-accelerator-mapping` ConfigMap
+in `default` with:
+
+- `mapping.json.gz` — `private-ip:host-port` → accelerator public port
+- `accelerator-dns` — the accelerator DNS name
+- `accelerator-arn` — the accelerator ARN
+
+The mapping is static per subnet; it does not need refreshing when Fleets
+autoscale. Refresh it if subnets or listener/destination port ranges change.
+The backend still needs to mount/read this ConfigMap and use the mapped address
+when minting connect tokens.
+
 ## State
 
 Both roots currently use local state. Before this manages a real cluster, move
