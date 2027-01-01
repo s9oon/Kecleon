@@ -70,11 +70,72 @@ func run() error {
 	})
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		fmt.Fprintln(w, "ok")
+	})
+	mux.HandleFunc("POST /join", func(w http.ResponseWriter, r *http.Request) {
+		join(w, r, client, namespace)
 	})
 
-	log.Printf("listening on :%s", port)
-	if err := http.ListenAndServe(":"+port, mux); err != nil {
-		log.Fatal(err)
+	log.Printf("backend listening on :%s", port)
+	return http.ListenAndServe(":"+port, mux)
+}
+
+type joinResponse struct {
+	Address        string `json:"address"`
+	Port           int32  `json:"port"`
+	GameServerName string `json:"gameServerName"`
+}
+
+func join(w http.ResponseWriter, r *http.Request, client pb.AllocationServiceClient, namespace string) {
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	resp, err := client.Allocate(ctx, &pb.AllocationRequest{
+		Namespace: namespace,
+	})
+	if err != nil {
+		log.Printf("allocate: %v", err)
+		http.Error(w, err.Error(), http.StatusServiceUnavailable)
+		return
 	}
+
+	port := int32(0)
+	for _, p := range resp.GetPorts() {
+		if p.GetName() == "game" {
+			port = p.GetPort()
+			break
+		}
+		if port == 0 {
+			port = p.GetPort()
+		}
+	}
+	if port == 0 {
+		http.Error(w, "allocator returned no ports", http.StatusBadGateway)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(joinResponse{
+		Address:        resp.GetAddress(),
+		Port:           port,
+		GameServerName: resp.GetGameServerName(),
+	}); err != nil {
+		log.Printf("write /join response: %v", err)
+	}
+}
+
+func allocatorCredentials(certPEM, keyPEM, caPEM []byte) (credentials.TransportCredentials, error) {
+	cert, err := tls.X509KeyPair(certPEM, keyPEM)
+	if err != nil {
+		return nil, fmt.Errorf("client certificate: %w", err)
+	}
+
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(caPEM) {
+		return nil, fmt.Errorf("TLS_CA_FILE: no PEM certificate found")
+	}
+
+	return credentials.NewTLS(&tls.Config{
+		Certificates: []tls.Certificate{cert},
+		RootCAs:      pool,
+	}), nil
 }
