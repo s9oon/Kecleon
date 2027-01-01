@@ -6,11 +6,11 @@ connect to the EKS API during `plan`, after the cluster already exists.
 ## Layout
 
 - `cluster/` — VPC and EKS cluster. Apply this first.
-- `platform/` — Kubernetes and Helm providers plus the workload configuration
-  (Agones, namespaces, charts, etc.). Apply this second.
+- `platform/` — cert-manager, Agones, the Kubernetes/Helm providers, and the
+  workload configuration.
 
 `platform/` reads the cluster outputs from `cluster/terraform.tfstate`, so the
-cluster must have been applied before planning anything in `platform/`.
+cluster has to exist before you plan anything in `platform/`.
 
 ## Apply order
 
@@ -24,11 +24,14 @@ terraform init
 terraform apply
 ```
 
+The platform apply installs cert-manager and Agones. The allocator TLS step below
+comes after that.
+
 ## Allocator TLS
 
-Agones creates the `agones-allocator` service and Kubernetes Secret objects in
-the cluster for its TLS material. The chart creates `allocator-client.default`
-in the game-server namespace (`default` here):
+Agones creates the `agones-allocator` service and the Kubernetes Secret objects
+it needs. These are real Secret resources in the cluster, not files baked into
+an image.
 
 | Kubernetes Secret | What it is | Created by |
 |---|---|---|
@@ -38,48 +41,49 @@ in the game-server namespace (`default` here):
 | `allocator-client-ca` | list of client certificates the allocator accepts | Agones Helm chart |
 | `kecleon-allocator-ca` | copy of the server CA in the backend's namespace | we create it |
 
-On EKS the allocator is a LoadBalancer with a **hostname**, and the default
-server certificate Agones generates is not valid for that hostname. We install
-cert-manager and use it to issue a replacement server certificate.
+This is the weird one.
 
-The YAML files are:
+Agones installs the allocator with a default self-signed server certificate. On
+EKS the allocator is a LoadBalancer with a **hostname**, and that default cert is
+not valid for the hostname. When the Go backend tries to connect, the TLS
+handshake fails because it can't verify the allocator's certificate.
+
+We fix that with cert-manager. The YAML doesn't define a CA directly; it defines:
 
 - `cluster-issuer.yaml` — a `ClusterIssuer`, the thing that signs certificates
-- `allocator-tls.yaml` — a `Certificate` request for the allocator's new server
+- `allocator-tls.yaml` — a `Certificate` request for a new allocator server
   certificate, with the LoadBalancer hostname and the in-cluster service DNS
   name in its SANs
 
-cert-manager writes the new server certificate/key into the existing
-`allocator-tls` Secret, replacing Agones's default certificate. The generated CA
-for that certificate is then copied into `allocator-tls-ca`, which is the CA
-clients read to verify the allocator.
+cert-manager writes the new server certificate and key into the existing
+`allocator-tls` Secret, replacing Agones's default certificate. The CA for that
+certificate is then copied into `allocator-tls-ca`, which is the CA clients read
+to trust the allocator.
 
-A CA and a certificate are not the same thing: a CA signs certificates. With a
-self-signed issuer the certificate is its own CA (`ca.crt` is effectively the
-certificate), which is why the terms look interchangeable here.
+> **CA vs certificate:** a CA signs certificates. With a self-signed issuer, the
+> issued certificate is its own CA, so `ca.crt` is effectively the certificate.
+> That's why the terms look interchangeable here, but in general they aren't.
 
-The backend uses mTLS, so it needs both sides:
+The allocator uses mTLS, so the backend needs both sides:
 
 - its client certificate/key from `allocator-client.default`
 - the server CA
 
-These are Kubernetes Secret objects stored in the cluster, not files baked into
-the images. Kubernetes Secrets are namespaced, so the backend cannot mount
-`allocator-tls-ca` from `agones-system`. It needs a copy in its own namespace as
-`kecleon-allocator-ca`. Pods only see a Secret if they mount it, read it through
-the Kubernetes API with RBAC, or receive a value from it through an env var.
+Kubernetes Secrets are namespaced. `allocator-tls-ca` lives in `agones-system`,
+so the backend can't mount it from its own namespace. The backend needs a copy
+as `kecleon-allocator-ca` in `default`.
 
-Run the setup after cert-manager and Agones are installed:
+Run the TLS setup after cert-manager and Agones are installed:
 
 ```sh
 bash scripts/setup-allocator-tls.sh
 ```
 
-It waits for the cert-manager webhook and the allocator LoadBalancer hostname,
-applies the `ClusterIssuer` and allocator `Certificate`, waits for the
-certificate to be `Ready`, then copies the issued CA into `allocator-tls-ca`.
+That waits for the cert-manager webhook and the allocator LoadBalancer hostname,
+applies the `ClusterIssuer` and `Certificate`, waits for the certificate to be
+`Ready`, then copies the issued CA into `allocator-tls-ca`.
 
-Then make the CA available to the backend in its namespace:
+Then copy the CA into the backend's namespace:
 
 ```sh
 kubectl get secret allocator-tls-ca -n agones-system \
@@ -92,9 +96,14 @@ kubectl create secret generic kecleon-allocator-ca -n default \
 
 ## Global Accelerator
 
-The game-server Global Accelerator custom-routing resources live in
-`cluster/global_accelerator.tf`. After applying `cluster/`, allow traffic to the
-game-server subnets and publish the port mapping:
+Game-server nodes stay private. Global Accelerator custom routing gives players
+a public front door that maps into those private nodes.
+
+The resources live in `cluster/global_accelerator.tf`: one custom-routing
+accelerator per cluster/region, a listener, and an endpoint group for the
+game-server subnets. The destination port range matches Agones: `7000–7029`.
+
+After applying `cluster/`:
 
 ```sh
 bash scripts/allow-global-accelerator-traffic.sh
