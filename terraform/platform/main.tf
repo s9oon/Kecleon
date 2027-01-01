@@ -84,3 +84,29 @@ resource "helm_release" "cert_manager" {
     }
   ]
 }
+
+# Keep this range aligned with the Global Accelerator destination port range.
+# Global Accelerator custom routing reserves a mapping for every subnet IP
+# multiplied by the destination ports, so a wide range can exceed its 65,535
+# listener ports.
+resource "helm_release" "agones" {
+  name             = "agones"
+  repository       = "https://agones.dev/chart/stable"
+  chart            = "agones"
+  version          = "1.63.0"
+  namespace        = "agones-system"
+  create_namespace = true
+  wait             = true
+  timeout          = 600
+
+  set = [
+    {
+      name  = "gameservers.minPort"
+      value = "7000"
+    },
+    {
+      name  = "gameservers.maxPort"
+      value = "7029"
+    }
+  ]
+}
