@@ -26,24 +26,20 @@ terraform apply
 
 ## Allocator TLS
 
-Install cert-manager and Agones first. From the repo root, once the allocator
-Service has its LoadBalancer hostname:
+Install cert-manager and Agones first. From the repo root:
 
 ```sh
-export ALLOCATOR_HOSTNAME=$(kubectl get svc agones-allocator -n agones-system \
-  -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
-
-kubectl apply -f terraform/platform/cluster-issuer.yaml
-envsubst '${ALLOCATOR_HOSTNAME}' < terraform/platform/allocator-tls.yaml | kubectl apply -f -
-
-kubectl wait certificate/allocator-tls -n agones-system \
-  --for=condition=Ready --timeout=300s
-
-bash scripts/configure-agones-tls.sh
+bash scripts/setup-allocator-tls.sh
 ```
 
-The script copies the issued CA from `allocator-tls` into `allocator-tls-ca`.
-It does not distribute the CA or client certificate to the backend.
+That waits for the cert-manager webhook and the allocator LoadBalancer hostname,
+applies the `ClusterIssuer` and allocator `Certificate`, waits for the
+certificate to be `Ready`, then runs `scripts/configure-agones-tls.sh` to copy
+the issued CA into `allocator-tls-ca`. It does not distribute the CA or client
+certificate to the backend.
+
+This is the script to call later if you want Terraform to run it automatically
+with a `local-exec` provisioner.
 
 ## State
 
