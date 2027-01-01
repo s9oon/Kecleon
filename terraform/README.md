@@ -5,12 +5,13 @@ connect to the EKS API during `plan`, after the cluster already exists.
 
 ## Layout
 
-- `cluster/` — VPC and EKS cluster. Apply this first.
-- `platform/` — Kubernetes and Helm providers plus the workload configuration
-  (Agones, namespaces, charts, etc.). Apply this second.
+- `cluster/` — VPC, EKS cluster, and the game-server Global Accelerator. Apply
+  this first.
+- `platform/` — Kubernetes and Helm providers, cert-manager, Agones, and the
+  workload configuration.
 
 `platform/` reads the cluster outputs from `cluster/terraform.tfstate`, so the
-cluster must have been applied before planning anything in `platform/`.
+cluster has to exist before you plan anything in `platform/`.
 
 ## Apply order
 
@@ -24,29 +25,19 @@ terraform init
 terraform apply
 ```
 
-## Allocator TLS
+The platform apply installs cert-manager and Agones.
 
-Install cert-manager and Agones first. From the repo root:
+## How the pieces fit
 
-```sh
-bash scripts/setup-allocator-tls.sh
-```
+A Fleet creates GameServers and their Pods. A game server calls `sdk.ready()`,
+which marks it **Ready**. The backend then calls the Agones allocator, which
+reserves a Ready server and returns its address and ports. See
+[the game-server lifecycle](../README.md#lifecycle).
 
-That waits for the cert-manager webhook and the allocator LoadBalancer hostname,
-applies the `ClusterIssuer` and allocator `Certificate`, waits for the
-certificate to be `Ready`, then runs `scripts/configure-agones-tls.sh` to copy
-the issued CA into `allocator-tls-ca`. It does not distribute the CA or client
-certificate to the backend.
+## Docs
 
-This is the script to call later if you want Terraform to run it automatically
-with a `local-exec` provisioner.
-
-## State
-
-Both roots currently use local state. Before this manages a real cluster, move
-state to S3: create a bucket (for example `kecleon-terraform-state`) and enable
-the commented `backend "s3"` block in both roots, using a different `key` per
-root. Then run `terraform init -migrate-state` in each directory and update the
-`terraform_remote_state` backend in `platform/main.tf` to match.
-
-State files are ignored by git. Never commit them.
+- [Allocator](docs/allocator.md) — how Ready servers are allocated, and the
+  allocator's TLS and Kubernetes Secrets.
+- [Global Accelerator](docs/global-accelerator.md) — how private game-server
+  nodes get a public entry point, and how to publish the port mapping.
+- [Terraform state](docs/state.md) — local state now, S3 state later.

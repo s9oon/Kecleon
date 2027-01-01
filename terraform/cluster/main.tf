@@ -63,6 +63,25 @@ module "eks" {
     }
   }
 
+  node_security_group_additional_rules = {
+    gameservers_udp = {
+      description = "Game server UDP traffic"
+      protocol    = "udp"
+      from_port   = 7000
+      to_port     = 7029
+      type        = "ingress"
+      cidr_blocks = ["0.0.0.0/0"]
+    }
+    gameservers_tcp = {
+      description = "Game server TCP traffic"
+      protocol    = "tcp"
+      from_port   = 7000
+      to_port     = 7029
+      type        = "ingress"
+      cidr_blocks = ["0.0.0.0/0"]
+    }
+  }
+
   eks_managed_node_groups = { # Defines the EC2 worker nodes managed by EKS
     default = {
       min_size       = 1

@@ -17,3 +17,23 @@ output "cluster_version" {
   description = "Kubernetes version of the EKS cluster"
   value       = module.eks.cluster_version
 }
+
+output "global_accelerator_arn" {
+  description = "ARN of the game-server Global Accelerator"
+  value       = aws_globalaccelerator_custom_routing_accelerator.gameservers.arn
+}
+
+output "global_accelerator_dns" {
+  description = "DNS name of the game-server Global Accelerator"
+  value       = aws_globalaccelerator_custom_routing_accelerator.gameservers.dns_name
+}
+
+output "global_accelerator_endpoint_group_arn" {
+  description = "ARN of the game-server Global Accelerator endpoint group"
+  value       = aws_globalaccelerator_custom_routing_endpoint_group.gameservers.arn
+}
+
+output "global_accelerator_subnet_ids" {
+  description = "Private subnets attached to the game-server Global Accelerator"
+  value       = module.vpc.private_subnets
+}
