@@ -3,9 +3,9 @@
 # - kecleon-allocator-ca (copy of allocator-tls-ca's tls-ca.crt)
 # - kecleon-mint (used by the token-mint integration)
 
-# These mounted volume bullshit, how it works is
-# You have a env variable point to the path of the ACTUAL FILE
-# That way you can, yk have a env variable for a REAL resource
+# Here is the cool flow right here ready?
+# So this yaml pulls secrets from the cluster
+# Mounts them as a volume, then stores a env variable pointing to the path
 apiVersion: apps/v1
 kind: Deployment
 metadata:
