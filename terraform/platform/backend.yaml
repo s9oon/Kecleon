@@ -2,6 +2,8 @@
 # - allocator-client.default (created by the Agones Helm chart)
 # - kecleon-allocator-ca (copy of allocator-tls-ca's tls-ca.crt)
 # - kecleon-mint (used by the token-mint integration)
+# Requires this ConfigMap in the default namespace:
+# - kecleon-global-accelerator-mapping (created by scripts/sync-global-accelerator-mapping.sh)
 
 # Here is the cool flow right here ready?
 # So this yaml pulls secrets from the cluster
