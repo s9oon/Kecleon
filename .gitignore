@@ -5,6 +5,9 @@
 *.tfplan
 crash.log
 
+# Rust
+target/
+
 # Local configuration / secrets
 *.tfvars
 *.tfvars.json

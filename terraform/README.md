@@ -31,8 +31,9 @@ The platform apply installs cert-manager and Agones.
 
 A Fleet creates GameServers and their Pods. A game server calls `sdk.ready()`,
 which marks it **Ready**. The backend then calls the Agones allocator, which
-reserves a Ready server and returns its address and ports. See
-[the game-server lifecycle](../README.md#lifecycle).
+reserves a Ready server and returns its private address and ports. It maps that
+through Global Accelerator and calls the Rust token service to mint the
+connect token. See [the game-server lifecycle](../README.md#lifecycle).
 
 ## Docs
 
@@ -40,4 +41,6 @@ reserves a Ready server and returns its address and ports. See
   allocator's TLS and Kubernetes Secrets.
 - [Global Accelerator](docs/global-accelerator.md) — how private game-server
   nodes get a public entry point, and how to publish the port mapping.
+- [Token mint](docs/token-mint.md) — the Rust netcode token service the control
+  plane calls.
 - [Terraform state](docs/state.md) — local state now, S3 state later.

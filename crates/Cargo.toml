@@ -1,0 +1,3 @@
+[workspace]
+resolver = "3"
+members = ["lightyear_auth", "token-mint"]

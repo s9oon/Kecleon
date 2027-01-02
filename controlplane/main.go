@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 
 	pb "agones.dev/agones/pkg/allocation/go"
@@ -58,6 +60,18 @@ func run() error {
 	defer conn.Close()
 
 	client := pb.NewAllocationServiceClient(conn)
+	minter := newMinter()
+	if minter.url == "" {
+		return fmt.Errorf("KECLEON_MINT_URL is not set")
+	}
+	if minter.secret == "" {
+		return fmt.Errorf("KECLEON_MINT_SECRET is not set")
+	}
+
+	resolver, err := loadAddressResolver(os.Getenv("KECLEON_GA_MAPPING_DIR"))
+	if err != nil {
+		return err
+	}
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -69,7 +83,7 @@ func run() error {
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.HandleFunc("POST /join", func(w http.ResponseWriter, r *http.Request) {
-		join(w, r, client, namespace)
+		join(w, r, client, namespace, minter, resolver)
 	})
 
 	log.Printf("backend listening on :%s", port)
@@ -80,9 +94,10 @@ type joinResponse struct {
 	Address        string `json:"address"`
 	Port           int32  `json:"port"`
 	GameServerName string `json:"gameServerName"`
+	Token          string `json:"token"`
 }
 
-func join(w http.ResponseWriter, r *http.Request, client pb.AllocationServiceClient, namespace string) {
+func join(w http.ResponseWriter, r *http.Request, client pb.AllocationServiceClient, namespace string, m *minter, resolver *addressResolver) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
@@ -109,12 +124,32 @@ func join(w http.ResponseWriter, r *http.Request, client pb.AllocationServiceCli
 		http.Error(w, "allocator returned no ports", http.StatusBadGateway)
 		return
 	}
+	if resp.GetAddress() == "" {
+		http.Error(w, "allocator returned no address", http.StatusBadGateway)
+		return
+	}
+
+	publicAddr, publicPort, err := resolver.Resolve(resp.GetAddress(), port)
+	if err != nil {
+		log.Printf("resolve Global Accelerator address: %v", err)
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	serverAddr := net.JoinHostPort(publicAddr, strconv.Itoa(int(publicPort)))
+	token, err := m.mint(ctx, serverAddr)
+	if err != nil {
+		log.Printf("mint: %v", err)
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(joinResponse{
-		Address:        resp.GetAddress(),
-		Port:           port,
+		Address:        publicAddr,
+		Port:           publicPort,
 		GameServerName: resp.GetGameServerName(),
+		Token:          token,
 	}); err != nil {
 		log.Printf("write /join response: %v", err)
 	}
