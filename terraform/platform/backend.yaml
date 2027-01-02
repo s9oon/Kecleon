@@ -43,6 +43,8 @@ spec:
               value: /certs/client/client.key
             - name: TLS_CA_FILE
               value: /certs/ca/ca.crt
+            - name: KECLEON_GA_MAPPING_DIR
+              value: /etc/kecleon/global-accelerator
             - name: KECLEON_MINT_URL
               value: http://token-mint:8080/internal/mint
             - name: KECLEON_MINT_SECRET
@@ -65,6 +67,9 @@ spec:
             - name: allocator-ca
               mountPath: /certs/ca
               readOnly: true
+            - name: global-accelerator-mapping
+              mountPath: /etc/kecleon/global-accelerator
+              readOnly: true
       volumes:
         - name: allocator-client
           secret:
@@ -80,6 +85,9 @@ spec:
             items:
               - key: tls-ca.crt
                 path: ca.crt
+        - name: global-accelerator-mapping
+          configMap:
+            name: kecleon-global-accelerator-mapping
 ---
 apiVersion: v1
 kind: Service
