@@ -1,0 +1,68 @@
+# Requires these Secrets in the default namespace:
+# - kecleon-netcode (key: private-key, 32 comma-separated bytes)
+# - kecleon-mint (key: secret)
+#
+# Build the image from the crates/ directory:
+#   docker build -f crates/Dockerfile -t registry/kecleon-token-mint:latest crates
+#
+# Here is the little token flow:
+# The Go backend calls this pod after allocating a server. This pod signs the
+# connect token and sends it back, then the backend returns it to the client.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: token-mint
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: token-mint
+  template:
+    metadata:
+      labels:
+        app: token-mint
+    spec:
+      containers:
+        - name: token-mint
+          image: "" # Set this to the token-mint image built from crates/
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: KECLEON_PROTOCOL_ID
+              value: "1"
+            - name: KECLEON_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: kecleon-netcode
+                  key: private-key
+            - name: KECLEON_MINT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: kecleon-mint
+                  key: secret
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+---
+# The Go backend calls this Service at token-mint:8080/internal/mint.
+apiVersion: v1
+kind: Service
+metadata:
+  name: token-mint
+  namespace: default
+spec:
+  type: ClusterIP
+  selector:
+    app: token-mint
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
