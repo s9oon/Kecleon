@@ -80,6 +80,14 @@ module "eks" {
       type        = "ingress"
       cidr_blocks = ["0.0.0.0/0"]
     }
+    backend_api = {
+      description = "Backend API NodePort for the API Gateway NLB"
+      protocol    = "tcp"
+      from_port   = 30080
+      to_port     = 30080
+      type        = "ingress"
+      cidr_blocks = concat([module.vpc.vpc_cidr_block], data.aws_ip_ranges.api_gateway.cidr_blocks)
+    }
   }
 
   eks_managed_node_groups = { # Defines the EC2 worker nodes managed by EKS
