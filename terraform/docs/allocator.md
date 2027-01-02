@@ -11,8 +11,8 @@ GameServer for a match. It doesn't create game servers; the Fleet does that.
    but not reserved for anyone.
 4. The backend calls the allocator. The allocator picks a Ready GameServer,
    marks it **Allocated**, and returns its address and ports.
-5. The backend uses that address to mint the client's connect token. The client
-   connects to the game server.
+5. The backend uses that address to mint the client's connect token through the
+   [token service](token-mint.md). The client connects to the game server.
 6. When the session ends, the game server calls `sdk.shutdown()`. Agones stops
    the Pod and the Fleet creates a replacement.
 

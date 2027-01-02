@@ -37,11 +37,13 @@ The script creates the `kecleon-global-accelerator-mapping` ConfigMap in
 - `accelerator-dns` — the accelerator DNS name
 - `accelerator-arn` — the accelerator ARN
 
-The backend later looks up the allocated private address in this mapping and
-uses the accelerator DNS/port when minting the connect token. See the
+The backend looks up the allocated private address in this mapping and uses the
+accelerator DNS/port when minting the connect token. See the
 [allocator doc](allocator.md) for the allocation flow.
 
 The mapping is static per subnet; it does not need refreshing when Fleets
-autoscale. Refresh it if subnets or listener/destination port ranges change.
+autoscale. Refresh it if subnets or listener/destination port ranges change,
+then restart the backend Pods so they reload it.
 
-The backend does not mount this ConfigMap yet.
+The backend mounts this ConfigMap at `/etc/kecleon/global-accelerator`. If the
+ConfigMap is missing, the backend Pod will not start.
