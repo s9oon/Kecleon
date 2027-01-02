@@ -37,3 +37,8 @@ output "global_accelerator_subnet_ids" {
   description = "Private subnets attached to the game-server Global Accelerator"
   value       = module.vpc.private_subnets
 }
+
+output "api_gateway_url" {
+  description = "Public base URL for the Kecleon backend API"
+  value       = aws_api_gateway_stage.backend.invoke_url
+}

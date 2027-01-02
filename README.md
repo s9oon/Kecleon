@@ -2,6 +2,9 @@
 
 Kecleon hosts dedicated game servers on Kubernetes using Agones.
 
+For infrastructure and deployment, see [terraform/README.md](terraform/README.md)
+and [deploy.md](terraform/docs/deploy.md).
+
 ## Agones objects
 
 Kubernetes understands Pods, but it doesn't understand game sessions. Agones adds
